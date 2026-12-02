@@ -30,4 +30,4 @@ api.interceptors.response.use(
   }
 );
 
-export default api;11
+export default api;

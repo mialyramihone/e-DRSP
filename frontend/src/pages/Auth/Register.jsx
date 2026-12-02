@@ -1,7 +1,12 @@
 import { useState, useMemo } from "react";
 import { Link } from "react-router-dom";
-import { FaEye, FaEyeSlash } from "react-icons/fa";
 import { useAuth } from "../../context/AuthContext";
+import {
+  AuthLayout,
+  Field,
+  PasswordToggle,
+  ErrorBox,
+} from "../../components/auth/AuthLayout";
 
 const ROLES = [
   { value: "directeur", label: "Directeur" },
@@ -9,7 +14,6 @@ const ROLES = [
   { value: "responsable_RH", label: "Responsable RH" },
 ];
 
-// Format attendu : Majuscule + lettres + underscore + au moins 2 chiffres (ex interne: Nykanto_22)
 const PASSWORD_REGEX = /^[A-Z][a-zA-Z]*_[0-9]{2,}$/;
 
 function getPasswordStrength(password) {
@@ -22,9 +26,7 @@ function getPasswordStrength(password) {
   if (/[0-9]/.test(password)) score++;
   if (/_/.test(password)) score++;
 
-  const isValidFormat = PASSWORD_REGEX.test(password);
-
-  if (!isValidFormat) {
+  if (!PASSWORD_REGEX.test(password)) {
     return { level: 1, label: "Mot de passe faible", color: "bg-red-500", text: "text-red-600" };
   }
   if (score <= 3) {
@@ -36,9 +38,8 @@ function getPasswordStrength(password) {
 function PasswordStrengthBar({ password }) {
   const strength = getPasswordStrength(password);
   if (!password) return null;
-
   return (
-    <div className="mt-1.5">
+    <div className="mt-2">
       <div className="flex gap-1 h-1.5">
         {[1, 2, 3].map((bar) => (
           <div
@@ -92,123 +93,124 @@ export default function Register() {
     }
   };
 
-  if (success) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-green-50">
-        <div className="w-full max-w-md bg-white rounded-xl shadow p-8 text-center">
-          <h2 className="text-lg font-bold text-green-900 mb-2">Demande envoyée</h2>
-          <p className="text-gray-600 mb-4">
-            Votre compte est en attente de validation par le Super Administrateur.
-          </p>
-          <Link to="/login" className="text-green-700 font-semibold">Retour à la connexion</Link>
-        </div>
-      </div>
-    );
-  }
-
+if (success) {
   return (
-    <div className="min-h-screen flex items-center justify-center bg-green-50">
-      <div className="w-full max-w-md bg-white rounded-xl shadow p-8">
-        <h1 className="text-xl font-bold text-green-900 mb-6 text-center">Créer un compte</h1>
+    <AuthLayout
+      reverse
+      title="Demande envoyée"
+      subtitle="Votre compte est en attente de validation par le Super Administrateur."
+    >
+      <Link
+        to="/login"
+        className="flex items-center justify-center w-full h-11 btn-primary rounded-md text-sm font-semibold"
+      >
+        Retour à la connexion
+      </Link>
+    </AuthLayout>
+  );
+}
 
-        {error && <div className="mb-4 p-3 bg-red-50 text-red-700 rounded-lg text-sm">{error}</div>}
+return (
+  <AuthLayout
+    reverse
+    title="Créer un compte"
+    subtitle="Renseignez vos informations pour demander l'accès."
+    footer={
+      <>
+        Déjà un compte ?{" "}
+        <Link to="/login" className="font-semibold text-brand hover:underline">
+          Se connecter
+        </Link>
+      </>
+    }
+  >
+    
+      {error && <ErrorBox>{error}</ErrorBox>}
 
-        <form onSubmit={handleSubmit} className="space-y-4" autoComplete="off">
-          <input type="text" name="fake-username" autoComplete="username" className="hidden" tabIndex={-1} />
-          <input type="password" name="fake-password" autoComplete="new-password" className="hidden" tabIndex={-1} />
+      <form onSubmit={handleSubmit} className="space-y-5" autoComplete="off">
+        <input type="text" name="fake-username" autoComplete="username" className="hidden" tabIndex={-1} />
+        <input type="password" name="fake-password" autoComplete="new-password" className="hidden" tabIndex={-1} />
 
-          <div>
-            <label className="text-sm font-medium text-gray-700">Nom complet</label>
-            <input
-              required
-              name="register_name"
-              autoComplete="off"
-              className="mt-1 w-full border rounded-lg px-3 py-2 outline-none"
-              value={form.name}
-              onChange={(e) => setForm({ ...form, name: e.target.value })}
+        <Field
+          id="register_name"
+          name="register_name"
+          label="Nom complet"
+          autoComplete="off"
+          value={form.name}
+          onChange={(e) => setForm({ ...form, name: e.target.value })}
+        />
+        <Field
+          id="register_email"
+          name="register_email"
+          type="email"
+          label="Adresse email"
+          autoComplete="off"
+          value={form.email}
+          onChange={(e) => setForm({ ...form, email: e.target.value })}
+        />
+        <div>
+          <Field
+            id="register_password"
+            name="register_password"
+            type={showPassword ? "text" : "password"}
+            label="Mot de passe"
+            autoComplete="new-password"
+            value={form.password}
+            onChange={(e) => setForm({ ...form, password: e.target.value })}
+            right={<PasswordToggle shown={showPassword} onToggle={() => setShowPassword((p) => !p)} />}
+          />
+          <PasswordStrengthBar password={form.password} />
+        </div>
+        <Field
+          id="register_password_confirmation"
+          name="register_password_confirmation"
+          type={showPasswordConfirm ? "text" : "password"}
+          label="Confirmer le mot de passe"
+          autoComplete="new-password"
+          value={form.password_confirmation}
+          onChange={(e) => setForm({ ...form, password_confirmation: e.target.value })}
+          right={
+            <PasswordToggle
+              shown={showPasswordConfirm}
+              onToggle={() => setShowPasswordConfirm((p) => !p)}
             />
-          </div>
-          <div>
-            <label className="text-sm font-medium text-gray-700">Email</label>
-            <input
-              type="email"
-              required
-              name="register_email"
-              autoComplete="off"
-              className="mt-1 w-full border rounded-lg px-3 py-2 outline-none"
-              value={form.email}
-              onChange={(e) => setForm({ ...form, email: e.target.value })}
-            />
-          </div>
-          <div>
-            <label className="text-sm font-medium text-gray-700">Mot de passe</label>
-            <div className="mt-1 flex items-center border rounded-lg px-3">
-              <input
-                type={showPassword ? "text" : "password"}
-                required
-                name="register_password"
-                autoComplete="new-password"
-                className="w-full py-2 outline-none"
-                value={form.password}
-                onChange={(e) => setForm({ ...form, password: e.target.value })}
-              />
-              <button
-                type="button"
-                onClick={() => setShowPassword((prev) => !prev)}
-                className="text-gray-400 hover:text-gray-600 ml-2 shrink-0"
-                tabIndex={-1}
-                aria-label={showPassword ? "Cacher le mot de passe" : "Afficher le mot de passe"}
-              >
-                {showPassword ? <FaEyeSlash /> : <FaEye />}
-              </button>
-            </div>
-            <PasswordStrengthBar password={form.password} />
-          </div>
-          <div>
-            <label className="text-sm font-medium text-gray-700">Confirmer le mot de passe</label>
-            <div className="mt-1 flex items-center border rounded-lg px-3">
-              <input
-                type={showPasswordConfirm ? "text" : "password"}
-                required
-                name="register_password_confirmation"
-                autoComplete="new-password"
-                className="w-full py-2 outline-none"
-                value={form.password_confirmation}
-                onChange={(e) => setForm({ ...form, password_confirmation: e.target.value })}
-              />
-              <button
-                type="button"
-                onClick={() => setShowPasswordConfirm((prev) => !prev)}
-                className="text-gray-400 hover:text-gray-600 ml-2 shrink-0"
-                tabIndex={-1}
-                aria-label={showPasswordConfirm ? "Cacher le mot de passe" : "Afficher le mot de passe"}
-              >
-                {showPasswordConfirm ? <FaEyeSlash /> : <FaEye />}
-              </button>
-            </div>
-          </div>
-          <div>
-            <label className="text-sm font-medium text-gray-700">Rôle souhaité</label>
-            <select required className="mt-1 w-full border rounded-lg px-3 py-2 outline-none bg-white"
-              value={form.role_demande} onChange={(e) => setForm({ ...form, role_demande: e.target.value })}>
-              <option value="">-- Sélectionner --</option>
-              {ROLES.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
-            </select>
-            <p className="text-xs text-gray-400 mt-1">
-              Les comptes Admin et Consultation sont créés directement par l'administration.
-            </p>
-          </div>
+          }
+        />
 
-          <button type="submit" disabled={loading}
-            className="w-full bg-green-700 hover:bg-green-800 text-white py-2 rounded-lg font-semibold disabled:opacity-50">
-            {loading ? "Envoi..." : "S'inscrire"}
-          </button>
-        </form>
+        <div>
+          <label
+            htmlFor="register_role"
+            className="block text-sm font-medium mb-1.5"
+            style={{ color: "var(--text-h)" }}
+          >
+            Rôle souhaité
+          </label>
+          <select
+            id="register_role"
+            required
+            className="w-full h-11 rounded-md border border-gray-300 bg-white px-3 text-sm outline-none transition focus:border-(--primary) focus:ring-2 focus:ring-(--primary-surface-strong)"
+            style={{ color: "var(--text-h)" }}
+            value={form.role_demande}
+            onChange={(e) => setForm({ ...form, role_demande: e.target.value })}
+          >
+            <option value="">Sélectionner</option>
+            {ROLES.map((r) => (
+              <option key={r.value} value={r.value}>{r.label}</option>
+            ))}
+          </select>
+          <p className="text-xs text-gray-400 mt-1.5">
+            Les comptes Admin et Consultation sont créés directement par l'administration.
+          </p>
+        </div>
 
-        <p className="text-sm text-center mt-4 text-gray-600">
-          Déjà un compte ? <Link to="/login" className="text-green-700 font-semibold">Se connecter</Link>
-        </p>
-      </div>
-    </div>
+        <button
+          type="submit"
+          disabled={loading}
+          className="w-full h-11 btn-primary rounded-md text-sm font-semibold disabled:opacity-50"
+        >
+          {loading ? "Envoi..." : "S'inscrire"}
+        </button>
+      </form>
+    </AuthLayout>
   );
 }

@@ -42,8 +42,9 @@ class AgentController extends Controller
                 }
             }
 
-            $perPage = $request->query('per_page', 20);
-            $page = $request->query('page', 1);
+            // per_page borné entre 1 et 500
+            $perPage = min(max((int) $request->query('per_page', 20), 1), 500);
+            $page = max((int) $request->query('page', 1), 1);
 
             $agents = $query
                 ->orderBy('nom')
@@ -71,16 +72,7 @@ class AgentController extends Controller
         try {
             $data = $this->normalize($request->validated());
 
-            $exists = Agent::where(function ($query) use ($data) {
-                if (!empty($data['matricule'])) {
-                    $query->where('matricule', $data['matricule']);
-                }
-                if (!empty($data['cin_numero'])) {
-                    $query->orWhere('cin_numero', $data['cin_numero']);
-                }
-            })->exists();
-
-            if ($exists) {
+            if ($this->agentExists($data)) {
                 return response()->json([
                     'message' => 'Cet agent existe déjà (matricule ou CIN déjà enregistré).'
                 ], 409);
@@ -152,6 +144,9 @@ class AgentController extends Controller
 
     public function import(Request $request): JsonResponse
     {
+        @set_time_limit(0);
+        @ini_set('memory_limit', '512M');
+
         try {
             $rows = $request->input('agents', []);
 
@@ -159,6 +154,7 @@ class AgentController extends Controller
                 return response()->json([
                     'message' => 'Aucune donnée à importer.',
                     'created' => 0,
+                    'duplicates' => 0,
                     'total' => 0,
                     'errors' => [],
                 ], 422);
@@ -169,49 +165,72 @@ class AgentController extends Controller
             $duplicates = 0;
             $errors = [];
 
+            $cleanCin = fn ($v) => preg_replace('/\s+/', ' ', trim((string) $v));
+
+            $matricules = collect($rows)
+                ->pluck('matricule')
+                ->map(fn ($v) => trim((string) $v))
+                ->filter()->unique()->values()->all();
+
+            $cins = collect($rows)
+                ->pluck('cin_numero')
+                ->map($cleanCin)
+                ->filter()->unique()->values()->all();
+
+            $knownMat = $matricules
+                ? array_flip(Agent::whereIn('matricule', $matricules)->pluck('matricule')->all())
+                : [];
+            $knownCin = $cins
+                ? array_flip(Agent::whereIn('cin_numero', $cins)->pluck('cin_numero')->all())
+                : [];
+
             foreach ($rows as $index => $row) {
                 if (!is_array($row)) {
                     continue;
                 }
+
+                $nomComplet = trim(($row['nom'] ?? '') . ' ' . ($row['prenom'] ?? ''));
 
                 $validator = Validator::make($row, $rules);
 
                 if ($validator->fails()) {
                     $errors[] = [
                         'ligne' => $index + 1,
-                        'agent' => trim(
-                            ($row['nom'] ?? '') . ' ' . ($row['prenom'] ?? '')
-                        ),
+                        'agent' => $nomComplet,
                         'erreurs' => $validator->errors()->all(),
                     ];
                     continue;
                 }
 
-                $data = $this->normalize($validator->validated());
+                try {
+                    $data = $this->normalize($validator->validated());
 
-                $exists = Agent::where(function ($query) use ($data) {
-                    if (!empty($data['matricule'])) {
-                        $query->where('matricule', $data['matricule']);
-                    }
-                    if (!empty($data['cin_numero'])) {
-                        $query->orWhere('cin_numero', $data['cin_numero']);
-                    }
-                })->exists();
+                    $mat = !empty($data['matricule']) ? $data['matricule'] : null;
+                    $cin = !empty($data['cin_numero']) ? $data['cin_numero'] : null;
 
-                if ($exists) {
-                    $duplicates++;
+                    if (($mat && isset($knownMat[$mat])) || ($cin && isset($knownCin[$cin]))) {
+                        $duplicates++;
+                        $errors[] = [
+                            'ligne' => $index + 1,
+                            'agent' => $nomComplet,
+                            'erreurs' => ['Agent déjà existant'],
+                        ];
+                        continue;
+                    }
+
+                    Agent::create($data);
+                    $created++;
+
+                    if ($mat) $knownMat[$mat] = true;
+                    if ($cin) $knownCin[$cin] = true;
+
+                } catch (\Throwable $e) {
                     $errors[] = [
                         'ligne' => $index + 1,
-                        'agent' => trim(
-                            ($data['nom'] ?? '') . ' ' . ($data['prenom'] ?? '')
-                        ),
-                        'erreurs' => ['Agent déjà existant'],
+                        'agent' => $nomComplet,
+                        'erreurs' => ['Erreur enregistrement : ' . $e->getMessage()],
                     ];
-                    continue;
                 }
-
-                Agent::create($data);
-                $created++;
             }
 
             return response()->json([
@@ -222,12 +241,29 @@ class AgentController extends Controller
                 'errors' => $errors,
             ], empty($errors) ? 201 : 207);
 
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             return response()->json([
                 'message' => 'Erreur lors de l\'import',
-                'error' => $e->getMessage()
+                'error' => $e->getMessage(),
             ], 500);
         }
+    }
+
+  
+    private function agentExists(array $data): bool
+    {
+        if (empty($data['matricule']) && empty($data['cin_numero'])) {
+            return false;
+        }
+
+        return Agent::where(function ($query) use ($data) {
+            if (!empty($data['matricule'])) {
+                $query->where('matricule', $data['matricule']);
+            }
+            if (!empty($data['cin_numero'])) {
+                $query->orWhere('cin_numero', $data['cin_numero']);
+            }
+        })->exists();
     }
 
     private function normalize(array $data): array

@@ -10,7 +10,6 @@ use Illuminate\Validation\Rules\Password;
 
 class AdminUserController extends Controller
 {
-   
     private const PASSWORD_REGEX = '/^[A-Z][a-zA-Z]*_[0-9]{2,}$/';
     private const PASSWORD_HINT = 'Le mot de passe doit commencer par une majuscule, suivi de lettres, un underscore puis au moins 2 chiffres (ex: Motdepasse_12).';
 
@@ -126,6 +125,24 @@ class AdminUserController extends Controller
         ]);
 
         return response()->json(['message' => 'Compte créé.', 'user' => $user], 201);
+    }
+
+    public function updateRole(Request $request, User $user)
+    {
+        $data = $request->validate([
+            'role' => 'required|in:' . implode(',', self::ROLES_AUTORISES),
+        ]);
+
+        if ($user->role === 'super_admin') {
+            return response()->json(['message' => 'Impossible de modifier le Super Admin.'], 422);
+        }
+
+        if ($request->user()->role === 'admin' && $user->role === 'admin' && $user->id !== $request->user()->id) {
+            return response()->json(['message' => 'Seul le Super Admin peut modifier un compte Admin.'], 403);
+        }
+
+        $user->update(['role' => $data['role']]);
+        return response()->json(['message' => 'Rôle mis à jour.', 'user' => $user]);
     }
 
     public function linkPersonnel(Request $request, User $user)

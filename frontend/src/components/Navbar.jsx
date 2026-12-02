@@ -1,22 +1,21 @@
 import { useState, useRef, useEffect } from "react";
-import { useNavigate, Link } from "react-router-dom";
-import { 
-  FaUserCircle, 
-  FaBell, 
-  FaChevronDown, 
+import { useNavigate } from "react-router-dom";
+import {
+  FaBell,
+  FaChevronDown,
   FaSignOutAlt,
   FaCog,
-  FaUserShield,
-  FaUserCog,
-  FaUserTie,
-  FaUserGraduate,
-  FaUserFriends,
   FaUser,
   FaUsers,
   FaQuestionCircle,
+  FaMoon,
+  FaSun,
+  FaCheckCircle,
 } from "react-icons/fa";
 import { GoSidebarCollapse, GoSidebarExpand } from "react-icons/go";
 import { useAuth } from "../context/AuthContext";
+import { useTheme } from "../context/ThemeContext";
+import api from "../lib/api";
 
 const ROLE_LABELS = {
   super_admin: "Super Administrateur",
@@ -27,48 +26,49 @@ const ROLE_LABELS = {
   consultation: "Consultation",
 };
 
-const ROLE_ICONS = {
-  super_admin: FaUserShield,
-  admin: FaUserCog,
-  directeur: FaUserTie,
-  chef_rh: FaUserGraduate,
-  responsable_RH: FaUserFriends,
-  consultation: FaUser,
-};
-
-const ROLE_COLORS = {
-  super_admin: "text-purple-600",
-  admin: "text-blue-600",
-  directeur: "text-indigo-600",
-  chef_rh: "text-green-600",
-  responsable_RH: "text-teal-600",
-  consultation: "text-gray-600",
-};
-
-const ROLE_BADGE_COLORS = {
-  super_admin: "bg-purple-100 text-purple-800",
-  admin: "bg-blue-100 text-blue-800",
-  directeur: "bg-indigo-100 text-indigo-800",
-  chef_rh: "bg-green-100 text-green-800",
-  responsable_RH: "bg-teal-100 text-teal-800",
-  consultation: "bg-gray-100 text-gray-800",
-};
+function timeAgo(iso) {
+  if (!iso) return "";
+  const diff = (Date.now() - new Date(iso).getTime()) / 1000;
+  if (diff < 60) return "À l'instant";
+  if (diff < 3600) return `Il y a ${Math.floor(diff / 60)} min`;
+  if (diff < 86400) return `Il y a ${Math.floor(diff / 3600)} h`;
+  if (diff < 604800) return `Il y a ${Math.floor(diff / 86400)} j`;
+  return new Date(iso).toLocaleDateString("fr-FR");
+}
 
 export default function Navbar({ onToggleSidebar, isSidebarOpen }) {
   const { user, logout, hasRole } = useAuth();
+  const { theme, setTheme } = useTheme();
   const navigate = useNavigate();
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [isNotificationOpen, setIsNotificationOpen] = useState(false);
+  const [notifications, setNotifications] = useState([]);
+  const [unreadCount, setUnreadCount] = useState(0);
   const profileMenuRef = useRef(null);
   const notificationRef = useRef(null);
 
-  const notifications = [
-    { id: 1, message: "Nouvelle demande de validation", time: "Il y a 5 min", read: false },
-    { id: 2, message: "3 comptes en attente d'approbation", time: "Il y a 15 min", read: false },
-    { id: 3, message: "Mise à jour du système disponible", time: "Il y a 2 heures", read: true },
-  ];
+  const fetchNotifications = async () => {
+    try {
+      const { data } = await api.get("/notifications", { params: { per_page: 5 } });
+      setNotifications(data.data || []);
+      setUnreadCount(data.unread_count ?? 0);
+    } catch (err) {
+      console.error(err);
+    }
+  };
 
-  const unreadCount = notifications.filter(n => !n.read).length;
+  useEffect(() => {
+    if (!user) return;
+
+    fetchNotifications();
+    const interval = setInterval(fetchNotifications, 60000);
+    window.addEventListener("notifications:changed", fetchNotifications);
+
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener("notifications:changed", fetchNotifications);
+    };
+  }, [user?.id]);
 
   useEffect(() => {
     const handleClickOutside = (e) => {
@@ -83,186 +83,282 @@ export default function Navbar({ onToggleSidebar, isSidebarOpen }) {
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
+  const markAllAsRead = async () => {
+    try {
+      await api.patch("/notifications/read-all");
+      await fetchNotifications();
+      window.dispatchEvent(new Event("notifications:changed"));
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  const openNotification = async (notif) => {
+    try {
+      if (!notif.read) await api.patch(`/notifications/${notif.id}/read`);
+    } catch (err) {
+      console.error(err);
+    }
+    setIsNotificationOpen(false);
+    await fetchNotifications();
+    navigate(notif.link || "/notifications");
+  };
+
   const handleLogout = async () => {
     setIsProfileOpen(false);
     await logout();
     navigate("/login");
   };
 
-  const handleProfileClick = () => {
-    setIsProfileOpen(!isProfileOpen);
-    setIsNotificationOpen(false);
+  const toggleTheme = () => {
+    setTheme(theme === "sombre" ? "clair" : "sombre");
   };
 
-  const handleNotificationClick = () => {
-    setIsNotificationOpen(!isNotificationOpen);
-    setIsProfileOpen(false);
+  const getInitials = (name) => {
+    if (!name) return "?";
+    return name
+      .split(" ")
+      .map((w) => w.charAt(0))
+      .slice(0, 2)
+      .join("")
+      .toUpperCase();
   };
 
-  const getRoleIcon = (role) => {
-    const Icon = ROLE_ICONS[role] || FaUser;
-    return <Icon className="text-sm" />;
-  };
-
-  const getRoleColor = (role) => ROLE_COLORS[role] || "text-gray-600";
-  const getRoleBadgeColor = (role) => ROLE_BADGE_COLORS[role] || "bg-gray-100 text-gray-800";
+  const isDark = theme === "sombre";
 
   return (
-    <nav className="h-16 bg-white shadow-sm border-b border-gray-200 flex items-center justify-between px-4 sticky top-0 z-40">
-      <div className="flex items-center gap-3">
+    <nav className="h-16 flex items-center justify-between px-4 sticky top-0 z-40 bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800 shadow-sm">
+      {/* GAUCHE */}
+      <div className="flex items-center gap-3 min-w-0 flex-1">
         <button
           onClick={onToggleSidebar}
-          className="p-2 rounded-lg text-gray-500 hover:bg-gray-100 hover:text-green-700 transition-all duration-200 group"
+          className="p-2 rounded-lg text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-500/10 transition-colors shrink-0"
           aria-label={isSidebarOpen ? "Réduire le menu" : "Agrandir le menu"}
           title={isSidebarOpen ? "Réduire le menu" : "Agrandir le menu"}
         >
           {isSidebarOpen ? (
-            <GoSidebarExpand className="text-[40px] group-hover:scale-110 transition-transform" />
+            <GoSidebarExpand className="w-6 h-6" />
           ) : (
-            <GoSidebarCollapse className="text-5xl group-hover:scale-110 transition-transform" />
+            <GoSidebarCollapse className="w-6 h-6" />
           )}
         </button>
-        <div className="flex items-center gap-2">
-          <span className="text-gray-400 text-sm font-medium hidden sm:block">
-            Direction Régionale de la Santé Publique Haute Matsiatra
+
+        <div className="hidden md:flex items-center gap-2 min-w-0">
+          <span className="text-xs font-semibold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
+            DIRECTION REGIONAL DE LA SANTE PUBLIQUE HAUTE MATSIATRA
           </span>
         </div>
       </div>
 
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-2 shrink-0">
+        <button
+          onClick={toggleTheme}
+          className="p-2 rounded-lg text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+          title={isDark ? "Passer en mode clair" : "Passer en mode sombre"}
+          aria-label="Changer de thème"
+        >
+          {isDark ? <FaSun className="w-4 h-4" /> : <FaMoon className="w-4 h-4" />}
+        </button>
+
+        {/* NOTIFICATIONS */}
         <div className="relative" ref={notificationRef}>
           <button
-            onClick={handleNotificationClick}
-            className="relative p-2 text-gray-500 hover:text-green-700 transition-colors rounded-lg hover:bg-gray-100"
+            onClick={() => {
+              setIsNotificationOpen(!isNotificationOpen);
+              setIsProfileOpen(false);
+            }}
+            className="relative p-2 rounded-lg text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
             aria-label="Notifications"
           >
-            <FaBell className="text-lg" />
+            <FaBell className="w-4 h-4" />
             {unreadCount > 0 && (
-              <span className="absolute -top-0.5 -right-0.5 w-5 h-5 bg-red-500 text-white text-[10px] rounded-full flex items-center justify-center animate-pulse">
-                {unreadCount}
+              <span className="absolute top-1 right-1 min-w-4 h-4 px-0.5 text-white text-[9px] font-bold rounded-full flex items-center justify-center bg-red-600 border-2 border-white dark:border-gray-900">
+                {unreadCount > 9 ? "9+" : unreadCount}
               </span>
             )}
           </button>
 
           {isNotificationOpen && (
-            <div className="absolute right-0 mt-2 w-80 bg-white rounded-xl shadow-lg border border-gray-100 overflow-hidden z-50">
-              <div className="p-3 border-b border-gray-100 flex justify-between items-center">
-                <h3 className="font-semibold text-gray-800">Notifications</h3>
-                <button className="text-xs text-green-600 hover:text-green-800 font-medium">
+            <div className="absolute right-0 mt-2 w-80 rounded-xl overflow-hidden z-50 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 shadow-lg">
+              <div className="px-4 py-3 border-b border-gray-100 dark:border-gray-800 flex justify-between items-center">
+                <h3 className="font-semibold text-sm text-gray-900 dark:text-gray-100">
+                  Notifications
+                </h3>
+                <button
+                  onClick={markAllAsRead}
+                  disabled={unreadCount === 0}
+                  className="text-xs font-medium text-emerald-600 dark:text-emerald-400 hover:text-emerald-700 dark:hover:text-emerald-300 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                >
                   Tout marquer comme lu
                 </button>
               </div>
+
               <div className="max-h-80 overflow-y-auto">
-                {notifications.map((notif) => (
-                  <div
-                    key={notif.id}
-                    className={`p-3 border-b border-gray-50 hover:bg-gray-50 transition-colors cursor-pointer ${
-                      !notif.read ? "bg-green-50" : ""
-                    }`}
-                  >
-                    <div className="flex items-start gap-2">
-                      <div className={`w-2 h-2 mt-1.5 rounded-full shrink-0 ${
-                        !notif.read ? "bg-green-500" : "bg-gray-300"
-                      }`} />
-                      <div className="flex-1">
-                        <p className={`text-sm ${!notif.read ? "font-semibold text-gray-800" : "text-gray-600"}`}>
-                          {notif.message}
-                        </p>
-                        <p className="text-xs text-gray-400 mt-1">{notif.time}</p>
+                {notifications.length === 0 ? (
+                  <p className="px-4 py-8 text-center text-sm text-gray-400 dark:text-gray-500">
+                    Aucune notification
+                  </p>
+                ) : (
+                  notifications.map((notif) => (
+                    <div
+                      key={notif.id}
+                      onClick={() => openNotification(notif)}
+                      className={`px-4 py-3 border-b border-gray-100 dark:border-gray-800 last:border-0 cursor-pointer transition-colors ${
+                        !notif.read
+                          ? "bg-emerald-50/50 dark:bg-emerald-500/5 hover:bg-emerald-50 dark:hover:bg-emerald-500/10"
+                          : "hover:bg-gray-50 dark:hover:bg-gray-800/50"
+                      }`}
+                    >
+                      <div className="flex items-start gap-3">
+                        <div
+                          className={`w-2 h-2 mt-1.5 rounded-full shrink-0 ${
+                            !notif.read ? "bg-red-500" : "bg-gray-300 dark:bg-gray-600"
+                          }`}
+                        />
+                        <div className="flex-1 min-w-0">
+                          <p
+                            className={`text-sm truncate ${
+                              !notif.read
+                                ? "font-semibold text-gray-900 dark:text-gray-100"
+                                : "text-gray-600 dark:text-gray-400"
+                            }`}
+                          >
+                            {notif.title}
+                          </p>
+                          {notif.message && (
+                            <p className="text-xs mt-0.5 text-gray-500 dark:text-gray-400 line-clamp-2">
+                              {notif.message}
+                            </p>
+                          )}
+                          <p className="text-xs mt-1 text-gray-400 dark:text-gray-500">
+                            {timeAgo(notif.createdAt)}
+                          </p>
+                        </div>
                       </div>
                     </div>
-                  </div>
-                ))}
+                  ))
+                )}
+              </div>
+
+              <div className="px-4 py-2.5 border-t border-gray-100 dark:border-gray-800 bg-gray-50 dark:bg-gray-800/50">
+                <button
+                  onClick={() => {
+                    setIsNotificationOpen(false);
+                    navigate("/notifications");
+                  }}
+                  className="w-full text-center text-xs font-medium text-emerald-600 dark:text-emerald-400 hover:text-emerald-700 dark:hover:text-emerald-300 transition-colors"
+                >
+                  Voir toutes les notifications
+                </button>
               </div>
             </div>
           )}
         </div>
 
+        {/* PROFIL */}
         <div className="relative" ref={profileMenuRef}>
           <button
-            onClick={handleProfileClick}
-            className="flex items-center gap-2 hover:bg-gray-100 rounded-lg px-2 py-1.5 transition-colors"
+            onClick={() => {
+              setIsProfileOpen(!isProfileOpen);
+              setIsNotificationOpen(false);
+            }}
+            className="flex items-center gap-2 pl-1 pr-2 py-1 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
             aria-label="Menu utilisateur"
           >
-            <div className="relative">
-              <FaUserCircle className="text-2xl text-green-700" />
-              <div className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 bg-green-500 border-2 border-white rounded-full" />
+            <div className="w-8 h-8 rounded-full bg-emerald-600 flex items-center justify-center text-white text-xs font-semibold shrink-0">
+              {getInitials(user?.name)}
             </div>
-            <div className="text-left hidden sm:block">
-              <p className="text-sm font-medium text-gray-700">
+            <div className="text-left hidden sm:block min-w-0">
+              <p className="text-sm font-medium text-gray-900 dark:text-gray-100 truncate max-w-32">
                 {user?.name || "Utilisateur"}
               </p>
-              <div className="flex items-center gap-1">
-                
-                <span className={`text-[10px] px-1.5 py-0.5 rounded-full ${getRoleBadgeColor(user?.role)}`}>
-                  {ROLE_LABELS[user?.role] || user?.role || "Invité"}
-                </span>
-              </div>
+              <p className="text-[10px] text-gray-500 dark:text-gray-400 truncate max-w-32">
+                {ROLE_LABELS[user?.role] || user?.role || "Invité"}
+              </p>
             </div>
-            <FaChevronDown 
-              className={`text-gray-400 text-xs transition-transform duration-200 hidden sm:block ${
+            <FaChevronDown
+              className={`w-2.5 h-2.5 text-gray-400 dark:text-gray-500 transition-transform duration-200 hidden sm:block ${
                 isProfileOpen ? "rotate-180" : ""
-              }`} 
+              }`}
             />
           </button>
 
           {isProfileOpen && (
-            <div className="absolute right-0 mt-2 w-64 bg-white rounded-xl shadow-xl border border-gray-100 overflow-hidden z-50">
-              <div className="p-4 bg-linear-to-r from-green-50 to-emerald-50 border-b border-gray-100">
+            <div className="absolute right-0 mt-2 w-64 rounded-xl overflow-hidden z-50 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 shadow-lg">
+              <div className="px-4 py-4 border-b border-gray-100 dark:border-gray-800 bg-gray-50 dark:bg-gray-800/50">
                 <div className="flex items-center gap-3">
-                  <FaUserCircle className="text-4xl text-green-700" />
-                  <div>
-                    <p className="font-semibold text-gray-800">{user?.name || "Utilisateur"}</p>
-                    <p className="text-sm text-gray-600">{user?.email || "email@example.com"}</p>
-                    <span className={`text-xs px-2 py-0.5 rounded-full ${getRoleBadgeColor(user?.role)} mt-1 inline-block`}>
+                  <div className="w-11 h-11 rounded-full bg-emerald-600 flex items-center justify-center text-white font-semibold shrink-0">
+                    {getInitials(user?.name)}
+                  </div>
+                  <div className="min-w-0">
+                    <p className="font-semibold text-gray-900 dark:text-gray-100 truncate">
+                      {user?.name || "Utilisateur"}
+                    </p>
+                    <p className="text-xs text-gray-500 dark:text-gray-400 truncate">
+                      {user?.email || "email@example.com"}
+                    </p>
+                    <span className="inline-flex items-center gap-1 mt-1 text-[10px] font-semibold uppercase tracking-wide text-emerald-700 dark:text-emerald-400">
+                      <FaCheckCircle className="w-2.5 h-2.5" />
                       {ROLE_LABELS[user?.role] || user?.role || "Invité"}
                     </span>
                   </div>
                 </div>
               </div>
 
-              <div className="p-1">
+              <div className="p-1.5">
                 <button
-                  onClick={() => { setIsProfileOpen(false); navigate("/profil"); }}
-                  className="w-full flex items-center gap-3 px-3 py-2.5 text-sm text-gray-700 hover:bg-gray-50 rounded-lg transition-colors"
+                  onClick={() => {
+                    setIsProfileOpen(false);
+                    navigate("/profil");
+                  }}
+                  className="w-full flex items-center gap-3 px-3 py-2.5 text-sm rounded-lg text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
                 >
-                  <FaUser className="text-green-700" />
+                  <FaUser className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                   Mon profil
                 </button>
 
                 {hasRole(["super_admin", "admin"]) && (
                   <button
-                    onClick={() => { setIsProfileOpen(false); navigate("/admin/dashboard"); }}
-                    className="w-full flex items-center gap-3 px-3 py-2.5 text-sm text-gray-700 hover:bg-gray-50 rounded-lg transition-colors"
+                    onClick={() => {
+                      setIsProfileOpen(false);
+                      navigate("/admin/dashboard");
+                    }}
+                    className="w-full flex items-center gap-3 px-3 py-2.5 text-sm rounded-lg text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
                   >
-                    <FaUsers className="text-green-700" />
+                    <FaUsers className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                     Panel administration
                   </button>
                 )}
 
                 <button
-                  onClick={() => { setIsProfileOpen(false); navigate("/parametres"); }}
-                  className="w-full flex items-center gap-3 px-3 py-2.5 text-sm text-gray-700 hover:bg-gray-50 rounded-lg transition-colors"
+                  onClick={() => {
+                    setIsProfileOpen(false);
+                    navigate("/parametres");
+                  }}
+                  className="w-full flex items-center gap-3 px-3 py-2.5 text-sm rounded-lg text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
                 >
-                  <FaCog className="text-green-700" />
+                  <FaCog className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                   Paramètres
                 </button>
 
                 <button
-                  onClick={() => { setIsProfileOpen(false); navigate("/aide"); }}
-                  className="w-full flex items-center gap-3 px-3 py-2.5 text-sm text-gray-700 hover:bg-gray-50 rounded-lg transition-colors"
+                  onClick={() => {
+                    setIsProfileOpen(false);
+                    navigate("/aide");
+                  }}
+                  className="w-full flex items-center gap-3 px-3 py-2.5 text-sm rounded-lg text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
                 >
-                  <FaQuestionCircle className="text-green-700" />
+                  <FaQuestionCircle className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                   Aide & Support
                 </button>
 
-                <div className="border-t border-gray-100 my-1" />
+                <div className="h-px bg-gray-100 dark:bg-gray-800 my-1.5" />
 
                 <button
                   onClick={handleLogout}
-                  className="w-full flex items-center gap-3 px-3 py-2.5 text-sm text-red-600 hover:bg-red-50 rounded-lg transition-colors"
+                  className="w-full flex items-center gap-3 px-3 py-2.5 text-sm rounded-lg text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/10 transition-colors"
                 >
-                  <FaSignOutAlt />
+                  <FaSignOutAlt className="w-3.5 h-3.5" />
                   Déconnexion
                 </button>
               </div>

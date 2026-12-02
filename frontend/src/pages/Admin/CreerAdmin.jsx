@@ -1,6 +1,9 @@
 import { useState } from "react";
-import { FaUserShield } from "react-icons/fa";
+import { FaUserShield, FaCheckCircle, FaTimes, FaUser, FaEnvelope, FaKey } from "react-icons/fa";
 import api from "../../lib/api";
+
+const inputBase =
+  "w-full pl-9 pr-3 py-2.5 bg-gray-50 dark:bg-gray-800/50 border border-gray-200 dark:border-gray-700 rounded-lg text-sm text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition-all outline-none";
 
 export default function CreerAdmin() {
   const [form, setForm] = useState({ name: "", email: "", password: "" });
@@ -17,42 +20,68 @@ export default function CreerAdmin() {
       setForm({ name: "", email: "", password: "" });
     } catch (err) {
       setMessage({ type: "error", text: err.response?.data?.message || "Erreur." });
-    } finally { setLoading(false); }
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
-    <div className="p-6 max-w-lg">
-      <h1 className="text-xl font-bold text-green-900 mb-6 flex items-center gap-2">
-        <FaUserShield /> Créer un compte Admin
-      </h1>
+    <div className="min-h-screen bg-gray-50 dark:bg-gray-950">
+      <div className="max-w-2xl mx-auto px-4 sm:px-6 py-8">
+        <div className="mb-8 pb-6 border-b border-gray-200 dark:border-gray-800">
+          <div className="flex items-start gap-4">
+            <div className="w-12 h-12 rounded-xl bg-emerald-600 flex items-center justify-center shrink-0">
+              <FaUserShield className="w-5 h-5 text-white" />
+            </div>
+            <div>
+              <h1 className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-gray-100 tracking-tight">
+                Créer un compte Admin
+              </h1>
+              <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
+                Créez un compte administrateur avec tous les privilèges
+              </p>
+            </div>
+          </div>
+        </div>
 
-      {message && (
-        <div className={`mb-4 p-3 rounded-lg text-sm ${message.type === "success" ? "bg-green-50 text-green-700" : "bg-red-50 text-red-700"}`}>
-          {message.text}
-        </div>
-      )}
+        {message && (
+          <div className={`mb-6 flex items-center gap-2 px-3 py-2 rounded-md border text-xs font-medium ${
+            message.type === "success"
+              ? "bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-500/20"
+              : "bg-red-50 dark:bg-red-500/10 text-red-700 dark:text-red-400 border-red-200 dark:border-red-500/20"
+          }`}>
+            {message.type === "success" ? <FaCheckCircle className="w-3.5 h-3.5" /> : <FaTimes className="w-3.5 h-3.5" />}
+            {message.text}
+          </div>
+        )}
 
-      <form onSubmit={handleSubmit} className="bg-white rounded-xl shadow p-6 space-y-4">
-        <div>
-          <label className="text-sm font-medium text-gray-700">Nom complet</label>
-          <input required className="mt-1 w-full border rounded-lg px-3 py-2 outline-none"
-            value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
-        </div>
-        <div>
-          <label className="text-sm font-medium text-gray-700">Email</label>
-          <input type="email" required className="mt-1 w-full border rounded-lg px-3 py-2 outline-none"
-            value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
-        </div>
-        <div>
-          <label className="text-sm font-medium text-gray-700">Mot de passe temporaire</label>
-          <input type="password" required minLength={8} className="mt-1 w-full border rounded-lg px-3 py-2 outline-none"
-            value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
-        </div>
-        <button type="submit" disabled={loading}
-          className="w-full bg-green-700 hover:bg-green-800 text-white py-2 rounded-lg font-semibold disabled:opacity-50">
-          {loading ? "Création..." : "Créer le compte Admin"}
-        </button>
-      </form>
+        <form onSubmit={handleSubmit} className="rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 shadow-sm p-6 space-y-5">
+          <div>
+            <label className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1.5">Nom complet</label>
+            <div className="relative">
+              <input required className={inputBase} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Ex : Jean Rakoto" />
+              <FaUser className="absolute left-3 top-3 text-gray-400 dark:text-gray-500 w-3.5 h-3.5" />
+            </div>
+          </div>
+          <div>
+            <label className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1.5">Email</label>
+            <div className="relative">
+              <input type="email" required className={inputBase} value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} placeholder="admin@exemple.com" />
+              <FaEnvelope className="absolute left-3 top-3 text-gray-400 dark:text-gray-500 w-3.5 h-3.5" />
+            </div>
+          </div>
+          <div>
+            <label className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1.5">Mot de passe temporaire</label>
+            <div className="relative">
+              <input type="password" required minLength={8} className={inputBase} value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} placeholder="Min. 8 caractères" />
+              <FaKey className="absolute left-3 top-3 text-gray-400 dark:text-gray-500 w-3.5 h-3.5" />
+            </div>
+          </div>
+          <button type="submit" disabled={loading} className="w-full inline-flex items-center justify-center gap-2 px-6 py-3 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold rounded-lg transition-colors disabled:opacity-50">
+            {loading ? "Création..." : "Créer le compte Admin"}
+          </button>
+        </form>
+      </div>
     </div>
   );
 }

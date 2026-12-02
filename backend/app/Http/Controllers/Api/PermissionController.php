@@ -28,7 +28,7 @@ class PermissionController extends Controller
             ]);
         }
 
-        $permission = Permission::where('role', $user->role)->first();
+        $permission = RolePermission::where('role', $user->role)->first();
 
         return response()->json([
             'full_access' => false,
@@ -38,7 +38,7 @@ class PermissionController extends Controller
 
     public function getRolePermissions(string $role)
     {
-        $permission = Permission::where('role', $role)->first();
+        $permission = RolePermission::where('role', $role)->first();
 
         return response()->json($permission->matrix ?? []);
     }
@@ -49,7 +49,7 @@ class PermissionController extends Controller
             'matrix' => 'required|array',
         ]);
 
-        Permission::updateOrCreate(
+        RolePermission::updateOrCreate(
             ['role' => $role],
             ['matrix' => $validated['matrix']]
         );

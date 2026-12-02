@@ -11,7 +11,6 @@ use Illuminate\Validation\Rule;
 
 class AuthController extends Controller
 {
-    // Format attendu : Majuscule au début + lettres + underscore + au moins 2 chiffres (ex: Nykanto_22)
     private const PASSWORD_REGEX = '/^[A-Z][a-zA-Z]*_[0-9]{2,}$/';
     private const PASSWORD_HINT = 'Le mot de passe doit commencer par une majuscule, contenir un underscore (_) et se terminer par au moins 2 chiffres. Ex: Nykanto_22';
 
