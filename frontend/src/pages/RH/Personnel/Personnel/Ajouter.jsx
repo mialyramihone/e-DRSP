@@ -6,7 +6,7 @@ import InformationsAdministratives from "../components/InformationsAdministrativ
 import InformationsProfessionnelles from "../components/InformationsProfessionnelles";
 import Observations from "../components/Observations";
 
-const API_URL = "http://127.0.0.1:8000/api/agents";
+const API_URL = `${import.meta.env.VITE_API_URL}/agents`;
 
 const initialFormData = {
   geographique: { region: "HAUTE MATSIATRA", district: "", commune: "", nomFS: "", typeFS: "", service: "" },
