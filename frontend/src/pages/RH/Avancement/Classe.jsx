@@ -11,7 +11,6 @@ import * as XLSX from "xlsx";
 import Skeleton from "../../../components/Skeleton";
 import api from "../../../lib/api";
 
-import PrevisionsClasse from "./PrevisionsClasse";
 
 const inputBase =
   "w-full border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 rounded-lg px-3 py-2.5 text-sm outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition-all placeholder:text-gray-400 dark:placeholder:text-gray-500";

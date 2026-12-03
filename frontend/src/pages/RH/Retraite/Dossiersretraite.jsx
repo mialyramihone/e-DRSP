@@ -12,7 +12,6 @@ import * as XLSX from "xlsx";
 import Skeleton from "../../../components/Skeleton";
 import ComboboxAgent from "../../../components/ComboboxAgent";
 import api from "../../../lib/api";
-import { TYPES_DOSSIER, getType } from "./retraiteConfig";
 import { useLocation, useNavigate } from "react-router-dom"
 
 const inputBase =

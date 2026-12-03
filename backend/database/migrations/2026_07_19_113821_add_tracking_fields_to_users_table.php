@@ -6,29 +6,47 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
-    /**
-     * Run the migrations.
-     */
     public function up(): void
     {
-        Schema::table('users', function (Blueprint $table) {
-            $table->foreignId('cree_par')->nullable()->after('personnel_id')
-                ->constrained('users')->nullOnDelete();
-            $table->foreignId('valide_par')->nullable()->after('cree_par')
-                ->constrained('users')->nullOnDelete();
-            $table->timestamp('valide_le')->nullable()->after('valide_par');
-        });
+        if (!Schema::hasColumn('users', 'cree_par')) {
+            Schema::table('users', function (Blueprint $table) {
+                $table->foreignId('cree_par')->nullable()->after('personnel_id')
+                    ->constrained('users')->nullOnDelete();
+            });
+        }
+
+        if (!Schema::hasColumn('users', 'valide_par')) {
+            Schema::table('users', function (Blueprint $table) {
+                $table->foreignId('valide_par')->nullable()->after('cree_par')
+                    ->constrained('users')->nullOnDelete();
+            });
+        }
+
+        if (!Schema::hasColumn('users', 'valide_le')) {
+            Schema::table('users', function (Blueprint $table) {
+                $table->timestamp('valide_le')->nullable()->after('valide_par');
+            });
+        }
     }
 
-    /**
-     * Reverse the migrations.
-     */
     public function down(): void
     {
-         Schema::table('users', function (Blueprint $table) {
-            $table->dropConstrainedForeignId('cree_par');
-            $table->dropConstrainedForeignId('valide_par');
-            $table->dropColumn('valide_le');
-        });
+        if (Schema::hasColumn('users', 'cree_par')) {
+            Schema::table('users', function (Blueprint $table) {
+                $table->dropConstrainedForeignId('cree_par');
+            });
+        }
+
+        if (Schema::hasColumn('users', 'valide_par')) {
+            Schema::table('users', function (Blueprint $table) {
+                $table->dropConstrainedForeignId('valide_par');
+            });
+        }
+
+        if (Schema::hasColumn('users', 'valide_le')) {
+            Schema::table('users', function (Blueprint $table) {
+                $table->dropColumn('valide_le');
+            });
+        }
     }
 };
