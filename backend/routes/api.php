@@ -16,6 +16,7 @@ use App\Http\Controllers\StagiaireController;
 use App\Http\Controllers\DecisionTitularisationController;
 use App\Http\Controllers\AvancementController;
 use App\Http\Controllers\Retraite\PrevisionController;
+use App\Http\Controllers\Retraite\DossierRetraiteController;
 use App\Http\Controllers\Api\DashboardController;
 
 use Illuminate\Support\Facades\Route;
@@ -132,6 +133,11 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/', [PrevisionController::class, 'index']);
         Route::get('/{agentId}', [PrevisionController::class, 'show']);
         Route::post('/{agentId}/recalculer', [PrevisionController::class, 'recalculer']);
+    });
+
+    Route::prefix('retraite/dossiers')->group(function () {
+        Route::get('/', [DossierRetraiteController::class, 'index']);
+        Route::post('/', [DossierRetraiteController::class, 'store']);
     });
 
 });

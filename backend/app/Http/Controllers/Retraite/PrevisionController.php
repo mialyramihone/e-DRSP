@@ -34,9 +34,10 @@ class PrevisionController extends Controller
             'donnees_a_verifier'  => PrevisionRetraite::where('score_fiabilite', '<', 60)->count(),
             'dossiers_incomplets' => DossierRetraite::where('statut', 'En instruction')->count(),
             'alertes_non_lues'    => AlerteRetraite::whereNull('lue_le')->count(),
-            'calendrier'          => PrevisionRetraite::whereNotNull('date_previsionnelle')
+            'calendrier' => PrevisionRetraite::whereNotNull('date_previsionnelle')
                 ->pluck('date_previsionnelle')
-                ->countBy(fn ($d) => $d->format('Y-m'))
+                ->map(fn ($date) => \Carbon\Carbon::parse($date)->format('Y-m'))
+                ->countBy()
                 ->sortKeys(),
         ]);
     }

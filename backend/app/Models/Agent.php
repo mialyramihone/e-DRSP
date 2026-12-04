@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Agent extends Model
@@ -74,8 +75,13 @@ class Agent extends Model
         return trim("{$this->nom} {$this->prenom}");
     }
 
-    public function demandesConges()
+    public function demandesConges(): HasMany
     {
         return $this->hasMany(DemandeConge::class);
+    }
+
+    public function dossierRetraite(): HasMany
+    {
+        return $this->hasMany(DossierRetraite::class);
     }
 }
