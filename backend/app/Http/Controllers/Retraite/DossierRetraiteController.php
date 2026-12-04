@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Retraite;
 
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
+use App\Models\DossierRetraite;
+use Illuminate\Validation\Rule;
 
 class DossierRetraiteController extends Controller
 {
