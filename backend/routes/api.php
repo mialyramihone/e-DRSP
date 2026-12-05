@@ -137,7 +137,13 @@ Route::middleware('auth:sanctum')->group(function () {
 
     Route::prefix('retraite/dossiers')->group(function () {
         Route::get('/', [DossierRetraiteController::class, 'index']);
+        Route::get('/instruction', [DossierRetraiteController::class, 'enInstruction']);
         Route::post('/', [DossierRetraiteController::class, 'store']);
+
+        Route::patch('/{id}/admettre', [
+            DossierRetraiteController::class,
+            'admettre'
+        ]);
     });
 
 });
