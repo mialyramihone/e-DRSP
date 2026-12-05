@@ -5,64 +5,140 @@ use Carbon\Carbon;
 
 class ReglesRetraiteService
 {
-    public function __construct(private array $config) {}
+    public function __construct(private array $config)
+    {
+    }
 
     public function calculer($agent): array
     {
-        $statut = mb_strtolower(trim((string) $agent->statut));
+        // Utiliser le vrai champ de la table agents
+        $statut = mb_strtolower(
+            trim((string) $agent->statut_administratif)
+        );
 
-        $regimes = collect($this->config['regimes'])
-            ->filter(fn ($r) => in_array($statut, $r['statuts'], true))
-            ->keys()->all();
+        // Identifier les régimes applicables au statut
+        $regimes = collect($this->config['regimes'] ?? [])
+            ->filter(function ($regime) use ($statut) {
+                $statutsAutorises = array_map(
+                    fn ($s) => mb_strtolower(trim($s)),
+                    $regime['statuts'] ?? []
+                );
+
+                return in_array($statut, $statutsAutorises, true);
+            })
+            ->keys()
+            ->all();
 
         $res = [
-            'regimes_applicables'  => $regimes,
-            'date_limite_age'      => null,
-            'date_anciennete'      => null,
+            'regimes_applicables' => $regimes,
+            'date_limite_age' => null,
+            'date_anciennete' => null,
             'date_proportionnelle' => null,
-            'compensateur'         => false,
-            'raisons'              => [],
+            'compensateur' => false,
+            'raisons' => [],
         ];
 
+        // Aucun régime applicable
         if (empty($regimes)) {
-            $res['raisons'][] = 'Aucun régime applicable au statut « ' . ($agent->statut ?: 'inconnu') . ' ».';
+            $res['raisons'][] =
+                'Aucun régime de retraite configuré pour le statut « '
+                . ($agent->statut_administratif ?: 'inconnu')
+                . ' ».';
+
             return $res;
         }
 
-        $naissance   = $agent->date_naissance   ? Carbon::parse($agent->date_naissance)->startOfDay()   : null;
-        $recrutement = $agent->date_recrutement ? Carbon::parse($agent->date_recrutement)->startOfDay() : null;
+        // Dates réelles présentes dans la table agents
+        $naissance = $agent->date_naissance
+            ? Carbon::parse($agent->date_naissance)->startOfDay()
+            : null;
 
+        $recrutement = $agent->date_entree_administration
+            ? Carbon::parse($agent->date_entree_administration)->startOfDay()
+            : null;
+
+        // 1. Limite d'âge
         if (in_array('limite_age', $regimes, true)) {
             if ($naissance) {
-                $parCorps = array_change_key_case($this->config['age_limite']['par_corps'] ?? [], CASE_LOWER);
-                $age = $parCorps[mb_strtolower(trim((string) $agent->corps))] ?? $this->config['age_limite']['defaut'];
-                $res['date_limite_age'] = $naissance->copy()->addYearsNoOverflow($age);
-                $res['raisons'][] = "Limite d'âge : {$age} ans (corps « {$agent->corps} ») → " . $res['date_limite_age']->format('d/m/Y');
+                $parCorps = array_change_key_case(
+                    $this->config['age_limite']['par_corps'] ?? [],
+                    CASE_LOWER
+                );
+
+                $corps = mb_strtolower(
+                    trim((string) $agent->corps)
+                );
+
+                $age = $parCorps[$corps]
+                    ?? $this->config['age_limite']['defaut'];
+
+                $res['date_limite_age'] = $naissance
+                    ->copy()
+                    ->addYearsNoOverflow((int) $age);
+
+                $res['raisons'][] =
+                    "Limite d'âge : {$age} ans (corps « {$agent->corps} ») → "
+                    . $res['date_limite_age']->format('d/m/Y');
             } else {
-                $res['raisons'][] = "Limite d'âge non calculable : date de naissance manquante.";
+                $res['raisons'][] =
+                    'Limite d’âge non calculable : date de naissance manquante.';
             }
         }
 
+        // 2. Ancienneté
         if (in_array('anciennete', $regimes, true)) {
             if ($recrutement) {
-                $res['date_anciennete'] = $recrutement->copy()->addYears($this->config['anciennete_min']);
-                $res['raisons'][] = "Ancienneté ({$this->config['anciennete_min']} ans de services) → " . $res['date_anciennete']->format('d/m/Y');
+                $annees = (int) $this->config['anciennete_min'];
+
+                $res['date_anciennete'] = $recrutement
+                    ->copy()
+                    ->addYears($annees);
+
+                $res['raisons'][] =
+                    "Ancienneté ({$annees} ans de services) → "
+                    . $res['date_anciennete']->format('d/m/Y');
             } else {
-                $res['raisons'][] = 'Ancienneté non calculable : date de recrutement manquante.';
+                $res['raisons'][] =
+                    'Ancienneté non calculable : date d’entrée dans l’administration manquante.';
             }
         }
 
-        if (in_array('proportionnelle', $regimes, true) && $recrutement) {
-            $res['date_proportionnelle'] = $recrutement->copy()->addYears($this->config['proportionnelle_min']);
-            $res['raisons'][] = "Proportionnelle ({$this->config['proportionnelle_min']} ans) → " . $res['date_proportionnelle']->format('d/m/Y');
+        // 3. Retraite proportionnelle
+        if (in_array('proportionnelle', $regimes, true)) {
+            if ($recrutement) {
+                $annees = (int) $this->config['proportionnelle_min'];
+
+                $res['date_proportionnelle'] = $recrutement
+                    ->copy()
+                    ->addYears($annees);
+
+                $res['raisons'][] =
+                    "Proportionnelle ({$annees} ans) → "
+                    . $res['date_proportionnelle']->format('d/m/Y');
+            } else {
+                $res['raisons'][] =
+                    'Retraite proportionnelle non calculable : date d’entrée manquante.';
+            }
         }
 
-        if ($naissance && in_array('compensateur', $regimes, true)) {
-            $age = $naissance->age;
-            $res['compensateur'] = $age >= $this->config['compensateur']['age_min']
-                                && $age <= $this->config['compensateur']['age_max'];
-            if ($res['compensateur']) {
-                $res['raisons'][] = "Traitement compensateur applicable (âge {$age}).";
+        // 4. Traitement compensateur
+        if (in_array('compensateur', $regimes, true)) {
+            if ($naissance) {
+                $age = $naissance->age;
+
+                $ageMin = (int) $this->config['compensateur']['age_min'];
+                $ageMax = (int) $this->config['compensateur']['age_max'];
+
+                $res['compensateur'] =
+                    $age >= $ageMin && $age <= $ageMax;
+
+                if ($res['compensateur']) {
+                    $res['raisons'][] =
+                        "Traitement compensateur applicable (âge {$age}).";
+                }
+            } else {
+                $res['raisons'][] =
+                    'Traitement compensateur non vérifiable : date de naissance manquante.';
             }
         }
 

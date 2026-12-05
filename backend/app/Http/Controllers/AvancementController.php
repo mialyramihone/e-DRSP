@@ -175,7 +175,7 @@ class AvancementController extends Controller
         $i = TableauAnnuelInscription::create([
             'agent_id' => $data['agent']['id'],
             'classe_actuelle' => $data['classeActuelle'],
-            'date_anciennete_echelon' => $data['dateAncienneteEchelon'],
+            'date_anciennete_echelon' => $data['dateAncienneteEchaelon'],
             'merite' => $data['merite'] ?? null,
         ]);
 
