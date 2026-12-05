@@ -1,5 +1,8 @@
+
 import { useEffect, useState } from "react";
 import { FaTimes, FaUserTie } from "react-icons/fa";
+
+import api from "../../../../lib/api";
 
 import InformationsGeographiques from "../components/InformationsGeographiques";
 import InformationsPersonnelles from "../components/InformationsPersonnelles";
@@ -7,46 +10,108 @@ import InformationsAdministratives from "../components/InformationsAdministrativ
 import InformationsProfessionnelles from "../components/InformationsProfessionnelles";
 import Observations from "../components/Observations";
 
-const API_URL = `${import.meta.env.VITE_API_URL}/agents`;
-
 const initialFormData = {
-  geographique: { region: "HAUTE MATSIATRA", district: "", commune: "", nomFS: "", typeFS: "", service: "" },
-  personnelles: {
-    nom: "", prenom: "", genre: "", dateNaissance: "", lieuNaissance: "",
-    nationalite: "Malagasy", situationMatrimoniale: "", adresse: "", telephone: "",
-    email: "", cinNumero: "", cinDate: "", cinLieu: "", aDuplicata: false,
-    duplicataNumero: "", duplicataDate: "", duplicataLieu: "",
+  geographique: {
+    region: "HAUTE MATSIATRA",
+    district: "",
+    commune: "",
+    nomFS: "",
+    typeFS: "",
+    service: "",
   },
-  administratives: { matricule: "", statut: "", corps: "", dateEntreeAdmin: "" },
+  personnelles: {
+    nom: "",
+    prenom: "",
+    genre: "",
+    dateNaissance: "",
+    lieuNaissance: "",
+    nationalite: "Malagasy",
+    situationMatrimoniale: "",
+    adresse: "",
+    telephone: "",
+    email: "",
+    cinNumero: "",
+    cinDate: "",
+    cinLieu: "",
+    aDuplicata: false,
+    duplicataNumero: "",
+    duplicataDate: "",
+    duplicataLieu: "",
+  },
+  administratives: {
+    matricule: "",
+    statut: "",
+    corps: "",
+    dateEntreeAdmin: "",
+  },
   professionnelles: {
-    categorieFonction: "", specialite: "", fonction: "", categorie: "", classe: "",
-    echelon: "", dateEffet: "", dateComplementaire: "", derniereDistinction: "", dateObtention: "",
+    categorieFonction: "",
+    specialite: "",
+    fonction: "",
+    categorie: "",
+    classe: "",
+    echelon: "",
+    dateEffet: "",
+    dateComplementaire: "",
+    derniereDistinction: "",
+    dateObtention: "",
   },
   observations: "",
 };
 
 function buildPayload(formData) {
-  const { geographique: g, personnelles: p, administratives: a, professionnelles: pr, observations } = formData;
+  const {
+    geographique: g,
+    personnelles: p,
+    administratives: a,
+    professionnelles: pr,
+    observations,
+  } = formData;
+
   return {
-    region: g.region, district: g.district, commune: g.commune,
-    nom_formation_sanitaire: g.nomFS, type_formation_sanitaire: g.typeFS, service: g.service,
-    nom: p.nom, prenom: p.prenom, genre: p.genre,
+    region: g.region,
+    district: g.district,
+    commune: g.commune,
+    nom_formation_sanitaire: g.nomFS,
+    type_formation_sanitaire: g.typeFS,
+    service: g.service,
+
+    nom: p.nom,
+    prenom: p.prenom,
+    genre: p.genre,
     date_naissance: p.dateNaissance || null,
-    lieu_naissance: p.lieuNaissance, nationalite: p.nationalite,
-    situation_matrimoniale: p.situationMatrimoniale, adresse: p.adresse,
-    telephone: p.telephone, email: p.email,
+    lieu_naissance: p.lieuNaissance,
+    nationalite: p.nationalite,
+    situation_matrimoniale: p.situationMatrimoniale,
+    adresse: p.adresse,
+    telephone: p.telephone,
+    email: p.email,
     cin_numero: p.cinNumero.replace(/\s/g, ""),
-    cin_date: p.cinDate || null, cin_lieu: p.cinLieu,
+    cin_date: p.cinDate || null,
+    cin_lieu: p.cinLieu,
     cin_duplicata: p.aDuplicata,
-    duplicata_numero: p.aDuplicata ? p.duplicataNumero.replace(/\s/g, "") : null,
+    duplicata_numero: p.aDuplicata
+      ? p.duplicataNumero.replace(/\s/g, "")
+      : null,
     duplicata_date: p.aDuplicata ? p.duplicataDate || null : null,
     duplicata_lieu: p.aDuplicata ? p.duplicataLieu : null,
-    matricule: a.matricule, statut_administratif: a.statut, corps: a.corps,
+
+    matricule: a.matricule,
+    statut_administratif: a.statut,
+    corps: a.corps,
     date_entree_administration: a.dateEntreeAdmin || null,
-    categorie_fonction: pr.categorieFonction, specialite: pr.specialite, fonction: pr.fonction,
-    categorie: pr.categorie, classe: pr.classe, echelon: pr.echelon,
-    date_effet: pr.dateEffet || null, date_complementaire: pr.dateComplementaire || null,
-    derniere_distinction: pr.derniereDistinction, date_obtention: pr.dateObtention || null,
+
+    categorie_fonction: pr.categorieFonction,
+    specialite: pr.specialite,
+    fonction: pr.fonction,
+    categorie: pr.categorie,
+    classe: pr.classe,
+    echelon: pr.echelon,
+    date_effet: pr.dateEffet || null,
+    date_complementaire: pr.dateComplementaire || null,
+    derniere_distinction: pr.derniereDistinction,
+    date_obtention: pr.dateObtention || null,
+
     observations,
   };
 }
@@ -66,8 +131,9 @@ export default function Modifier({ id, onClose, onRefresh }) {
   const chargerAgent = async () => {
     try {
       setLoading(true);
-      const res = await fetch(`${API_URL}/${id}`);
-      const json = await res.json();
+      setApiError(null);
+
+      const { data: json } = await api.get(`/agents/${id}`);
       const agent = json.data ?? json;
 
       setFormData({
@@ -75,61 +141,123 @@ export default function Modifier({ id, onClose, onRefresh }) {
           region: agent.region || "HAUTE MATSIATRA",
           district: agent.district || "",
           commune: agent.commune || "",
-          nomFS: agent.nom_formation_sanitaire || agent.nomFormationSanitaire || "",
-          typeFS: agent.type_formation_sanitaire || agent.typeFormationSanitaire || "",
+          nomFS:
+            agent.nom_formation_sanitaire ||
+            agent.nomFormationSanitaire ||
+            "",
+          typeFS:
+            agent.type_formation_sanitaire ||
+            agent.typeFormationSanitaire ||
+            "",
           service: agent.service || "",
         },
+
         personnelles: {
-          nom: agent.nom || "", prenom: agent.prenom || "", genre: agent.genre || "",
-          dateNaissance: agent.date_naissance || agent.dateNaissance || "",
-          lieuNaissance: agent.lieu_naissance || agent.lieuNaissance || "",
+          nom: agent.nom || "",
+          prenom: agent.prenom || "",
+          genre: agent.genre || "",
+          dateNaissance:
+            agent.date_naissance || agent.dateNaissance || "",
+          lieuNaissance:
+            agent.lieu_naissance || agent.lieuNaissance || "",
           nationalite: agent.nationalite || "Malagasy",
-          situationMatrimoniale: agent.situation_matrimoniale || agent.situationMatrimoniale || "",
-          adresse: agent.adresse || "", telephone: agent.telephone || "", email: agent.email || "",
+          situationMatrimoniale:
+            agent.situation_matrimoniale ||
+            agent.situationMatrimoniale ||
+            "",
+          adresse: agent.adresse || "",
+          telephone: agent.telephone || "",
+          email: agent.email || "",
           cinNumero: agent.cin_numero || agent.cinNumero || "",
           cinDate: agent.cin_date || agent.cinDate || "",
           cinLieu: agent.cin_lieu || agent.cinLieu || "",
-          aDuplicata: agent.cin_duplicata || agent.cinDuplicata || false,
-          duplicataNumero: agent.duplicata_numero || agent.duplicataNumero || "",
-          duplicataDate: agent.duplicata_date || agent.duplicataDate || "",
-          duplicataLieu: agent.duplicata_lieu || agent.duplicataLieu || "",
+          aDuplicata:
+            agent.cin_duplicata || agent.cinDuplicata || false,
+          duplicataNumero:
+            agent.duplicata_numero || agent.duplicataNumero || "",
+          duplicataDate:
+            agent.duplicata_date || agent.duplicataDate || "",
+          duplicataLieu:
+            agent.duplicata_lieu || agent.duplicataLieu || "",
         },
+
         administratives: {
           matricule: agent.matricule || "",
-          statut: agent.statut_administratif || agent.statutAdministratif || "",
+          statut:
+            agent.statut_administratif ||
+            agent.statutAdministratif ||
+            "",
           corps: agent.corps || "",
-          dateEntreeAdmin: agent.date_entree_administration || agent.dateEntreeAdmin || "",
+          dateEntreeAdmin:
+            agent.date_entree_administration ||
+            agent.dateEntreeAdmin ||
+            "",
         },
+
         professionnelles: {
-          categorieFonction: agent.categorie_fonction || agent.categorieFonction || "",
-          specialite: agent.specialite || "", fonction: agent.fonction || "",
-          categorie: agent.categorie || "", classe: agent.classe || "", echelon: agent.echelon || "",
+          categorieFonction:
+            agent.categorie_fonction ||
+            agent.categorieFonction ||
+            "",
+          specialite: agent.specialite || "",
+          fonction: agent.fonction || "",
+          categorie: agent.categorie || "",
+          classe: agent.classe || "",
+          echelon: agent.echelon || "",
           dateEffet: agent.date_effet || agent.dateEffet || "",
-          dateComplementaire: agent.date_complementaire || agent.dateComplementaire || "",
-          derniereDistinction: agent.derniere_distinction || agent.derniereDistinction || "",
-          dateObtention: agent.date_obtention || agent.dateObtention || "",
+          dateComplementaire:
+            agent.date_complementaire ||
+            agent.dateComplementaire ||
+            "",
+          derniereDistinction:
+            agent.derniere_distinction ||
+            agent.derniereDistinction ||
+            "",
+          dateObtention:
+            agent.date_obtention || agent.dateObtention || "",
         },
+
         observations: agent.observations || "",
       });
+
+      setIsDirty(false);
     } catch (e) {
-      setApiError("Erreur de chargement des données");
+      console.error("Erreur chargement agent :", e);
+      setApiError(
+        e.response?.data?.message ||
+        "Erreur de chargement des données."
+      );
     } finally {
       setLoading(false);
     }
   };
 
   const updateSection = (section) => (field, value) => {
-    setFormData((prev) => ({ ...prev, [section]: { ...prev[section], [field]: value } }));
+    setFormData((prev) => ({
+      ...prev,
+      [section]: {
+        ...prev[section],
+        [field]: value,
+      },
+    }));
+
     if (!isDirty) setIsDirty(true);
   };
 
   const updateObservations = (value) => {
-    setFormData((prev) => ({ ...prev, observations: value }));
+    setFormData((prev) => ({
+      ...prev,
+      observations: value,
+    }));
+
     if (!isDirty) setIsDirty(true);
   };
 
-  const handleAnnulerClick = () => (isDirty ? setConfirmAction("cancel") : onClose());
-  const handleEnregistrerClick = () => setConfirmAction("save");
+  const handleAnnulerClick = () =>
+    isDirty ? setConfirmAction("cancel") : onClose();
+
+  const handleEnregistrerClick = () =>
+    setConfirmAction("save");
 
   const confirmCancel = () => {
     setConfirmAction(null);
@@ -140,23 +268,29 @@ export default function Modifier({ id, onClose, onRefresh }) {
     setConfirmAction(null);
     setIsSaving(true);
     setApiError(null);
+
     try {
-      const res = await fetch(`${API_URL}/${id}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json", Accept: "application/json" },
-        body: JSON.stringify(buildPayload(formData)),
-      });
-      if (!res.ok) {
-        const errBody = await res.json().catch(() => ({}));
-        if (res.status === 422 && errBody.errors) {
-          throw new Error(Object.values(errBody.errors).flat().join(" ") || "Données invalides.");
-        }
-        throw new Error(errBody.message || `Erreur serveur (${res.status})`);
-      }
+      await api.put(`/agents/${id}`, buildPayload(formData));
+
       if (onRefresh) await onRefresh();
+
       onClose();
     } catch (err) {
-      setApiError(err.message || "Impossible d'enregistrer l'agent.");
+      console.error("Erreur modification agent :", err);
+
+      const errors = err.response?.data?.errors;
+
+      if (err.response?.status === 422 && errors) {
+        setApiError(
+          Object.values(errors).flat().join(" ") ||
+          "Données invalides."
+        );
+      } else {
+        setApiError(
+          err.response?.data?.message ||
+          "Impossible d'enregistrer l'agent."
+        );
+      }
     } finally {
       setIsSaving(false);
     }
@@ -202,8 +336,11 @@ export default function Modifier({ id, onClose, onRefresh }) {
             <div className="w-8 h-8 rounded-lg bg-emerald-50 dark:bg-emerald-500/10 flex items-center justify-center">
               <FaUserTie className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
             </div>
-            <h2 className="text-sm font-semibold text-gray-900 dark:text-gray-100">Modifier l'agent</h2>
+            <h2 className="text-sm font-semibold text-gray-900 dark:text-gray-100">
+              Modifier l'agent
+            </h2>
           </div>
+
           <button
             onClick={handleAnnulerClick}
             className="w-7 h-7 rounded-lg flex items-center justify-center text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
@@ -220,21 +357,39 @@ export default function Modifier({ id, onClose, onRefresh }) {
               </div>
             )}
 
-            <InformationsGeographiques value={formData.geographique} onChange={updateSection("geographique")} />
-            <InformationsPersonnelles value={formData.personnelles} onChange={updateSection("personnelles")} />
+            <InformationsGeographiques
+              value={formData.geographique}
+              onChange={updateSection("geographique")}
+            />
+
+            <InformationsPersonnelles
+              value={formData.personnelles}
+              onChange={updateSection("personnelles")}
+            />
 
             <section className="rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 shadow-sm p-5">
               <h2 className="text-sm font-semibold text-gray-900 dark:text-gray-100 mb-4 flex items-center gap-2">
                 <span className="w-1 h-4 rounded-full bg-emerald-600" />
                 Carrière
               </h2>
+
               <div className="space-y-5">
-                <InformationsAdministratives value={formData.administratives} onChange={updateSection("administratives")} />
-                <InformationsProfessionnelles value={formData.professionnelles} onChange={updateSection("professionnelles")} />
+                <InformationsAdministratives
+                  value={formData.administratives}
+                  onChange={updateSection("administratives")}
+                />
+
+                <InformationsProfessionnelles
+                  value={formData.professionnelles}
+                  onChange={updateSection("professionnelles")}
+                />
               </div>
             </section>
 
-            <Observations value={formData.observations} onChange={updateObservations} />
+            <Observations
+              value={formData.observations}
+              onChange={updateObservations}
+            />
 
             <div className="flex justify-end gap-3 pt-4 border-t border-gray-100 dark:border-gray-800">
               <button
@@ -244,12 +399,15 @@ export default function Modifier({ id, onClose, onRefresh }) {
               >
                 Annuler
               </button>
+
               <button
                 onClick={handleEnregistrerClick}
                 disabled={isSaving}
                 className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                {isSaving && <span className="w-3 h-3 border-2 border-white/40 border-t-white rounded-full animate-spin" />}
+                {isSaving && (
+                  <span className="w-3 h-3 border-2 border-white/40 border-t-white rounded-full animate-spin" />
+                )}
                 {isSaving ? "Enregistrement..." : "Enregistrer"}
               </button>
             </div>
@@ -261,7 +419,11 @@ export default function Modifier({ id, onClose, onRefresh }) {
         <ConfirmModal
           type={confirmAction}
           onCancel={() => setConfirmAction(null)}
-          onConfirm={confirmAction === "cancel" ? confirmCancel : confirmSave}
+          onConfirm={
+            confirmAction === "cancel"
+              ? confirmCancel
+              : confirmSave
+          }
         />
       )}
     </div>
@@ -270,6 +432,7 @@ export default function Modifier({ id, onClose, onRefresh }) {
 
 function ConfirmModal({ type, onCancel, onConfirm }) {
   const isCancel = type === "cancel";
+
   return (
     <div
       className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-60"
@@ -280,6 +443,7 @@ function ConfirmModal({ type, onCancel, onConfirm }) {
         onClick={(e) => e.stopPropagation()}
       >
         <div className={`h-1 ${isCancel ? "bg-red-500" : "bg-emerald-600"}`} />
+
         <div className="p-5">
           <div className="flex items-start gap-3">
             <div className={`shrink-0 w-10 h-10 rounded-full flex items-center justify-center ${isCancel ? "bg-red-50 dark:bg-red-500/10" : "bg-emerald-50 dark:bg-emerald-500/10"}`}>
@@ -293,10 +457,14 @@ function ConfirmModal({ type, onCancel, onConfirm }) {
                 </svg>
               )}
             </div>
+
             <div className="flex-1 pt-0.5">
               <h3 className="text-base font-semibold text-gray-900 dark:text-gray-100 mb-0.5">
-                {isCancel ? "Quitter sans enregistrer ?" : "Confirmer l'enregistrement"}
+                {isCancel
+                  ? "Quitter sans enregistrer ?"
+                  : "Confirmer l'enregistrement"}
               </h3>
+
               <p className="text-xs text-gray-500 dark:text-gray-400 leading-relaxed">
                 {isCancel
                   ? "Des modifications ont été apportées. Si vous continuez, elles seront définitivement perdues."
@@ -304,6 +472,7 @@ function ConfirmModal({ type, onCancel, onConfirm }) {
               </p>
             </div>
           </div>
+
           <div className="flex justify-end gap-2 mt-4">
             <button
               onClick={onCancel}
@@ -311,10 +480,13 @@ function ConfirmModal({ type, onCancel, onConfirm }) {
             >
               Retour
             </button>
+
             <button
               onClick={onConfirm}
               className={`px-4 py-2 rounded-lg text-sm font-semibold text-white transition-colors ${
-                isCancel ? "bg-red-600 hover:bg-red-700" : "bg-emerald-600 hover:bg-emerald-700"
+                isCancel
+                  ? "bg-red-600 hover:bg-red-700"
+                  : "bg-emerald-600 hover:bg-emerald-700"
               }`}
             >
               {isCancel ? "Oui, quitter" : "Oui, enregistrer"}
